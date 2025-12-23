@@ -1,0 +1,149 @@
+Notebook: j:\Projects\Code\brain_tumor_detection__\brain-tumor-classification-with-simple-cnn.ipynb
+------------------------------
+Cell 1 (code):
+# This Python 3 environment comes with many helpful analytics libraries installed
+# It is defined by the kaggle/python Docker image: https://github.com/kaggle/docker-python
+# For example, here's several helpful packages to load
+
+import numpy as np # linear algebra
+import pandas as pd # data processing, CSV file I/O (e.g. pd.read_csv)
+
+# Input data files are available in the read-only "../input/" directory
+# For example, running this (by clicking run or pressing Shift+Enter) will list all files u...
+--------------------
+Cell 2 (code):
+import tensorflow as tf
+from tensorflow import keras
+from keras.preprocessing.image import ImageDataGenerator
+--------------------
+Cell 3 (code):
+gen = ImageDataGenerator(rescale=1./255,validation_split = 0.2,zoom_range=(0.99,0.99),dtype=tf.float32)
+--------------------
+Cell 4 (code):
+train = gen.flow_from_directory("/kaggle/input/brian-tumor-dataset/Brain Tumor Data Set/Brain Tumor Data Set/",
+                               target_size = (150,150),
+                               batch_size = 256,
+                               class_mode = "binary",
+                               color_mode = "rgb",
+                               shuffle = True,
+                               seed = 123,
+                               subset = "training")
+--------------------
+Cell 5 (code):
+val = gen.flow_from_directory("/kaggle/input/brian-tumor-dataset/Brain Tumor Data Set/Brain Tumor Data Set/",
+                               target_size = (150,150),
+                               batch_size = 8,
+                               class_mode = "binary",
+                               color_mode = "rgb",
+                               shuffle = True,
+                               seed = 123,
+                               subset = "validation")
+classes = val.class_indices
+--------------------
+Cell 6 (markdown):
+# With grayscale as color mode we get high spikes in validation loss in training and substantially lower accuracy compared with a dataset with rgb color mode.
+--------------------
+Cell 7 (code):
+classes
+--------------------
+Cell 8 (code):
+import seaborn as sns
+--------------------
+Cell 9 (markdown):
+# Class distribution in training dataset
+--------------------
+Cell 10 (code):
+t=0
+h=0
+for i in range(15):
+    a, b = next(train)
+    for j in b:
+        if j == 1:
+            h+=1
+        else:t+=1
+
+sns.barplot(x=['tumor','healty'],y=[t,h])
+    
+--------------------
+Cell 11 (code):
+import matplotlib.pyplot as plt
+batch = next(train)
+
+plt.imshow(batch[0][0])
+--------------------
+Cell 12 (markdown):
+# Simple cnn
+--------------------
+Cell 13 (code):
+from keras.layers import Conv2D, MaxPool2D, LeakyReLU, BatchNormalization, Dropout, Dense, InputLayer, Flatten
+from keras.losses import BinaryCrossentropy
+from keras.optimizers import Adam
+--------------------
+Cell 14 (code):
+model = keras.Sequential()
+model.add(InputLayer(input_shape=(150,150,3)))
+model.add(Conv2D(filters=32,kernel_size=3, activation="relu", padding="same"))
+model.add(MaxPool2D())
+model.add(Conv2D(filters=64,kernel_size=3, activation="relu", padding="same"))
+model.add(MaxPool2D())
+
+
+model.add(Flatten())
+
+
+model.add(Dense(128, activation='relu'))
+model.add(BatchNormalization())
+model.add(Dropout(rate=0.3))
+model.add(Dense(64, activation="relu"))
+model.add(BatchNormalization())
+model.add(Dropout(rate=...
+--------------------
+Cell 15 (code):
+model.summary()
+--------------------
+Cell 16 (markdown):
+# Model plot
+--------------------
+Cell 17 (code):
+tf.keras.utils.plot_model(
+    model, to_file='model.png', show_shapes=True,
+    show_layer_names=True,
+)
+--------------------
+Cell 18 (code):
+from keras import utils, callbacks
+earlystopping = callbacks.EarlyStopping(monitor="val_loss", mode="min", 
+                                        patience=5, restore_best_weights = True)
+--------------------
+Cell 19 (code):
+history = model.fit(train,verbose=1,callbacks = [earlystopping],epochs=20,validation_data=(val))
+--------------------
+Cell 20 (markdown):
+# Plotting accuracy
+--------------------
+Cell 21 (code):
+plt.plot(history.history['accuracy'], label='accuracy')
+plt.plot(history.history['val_accuracy'], label = 'val_accuracy')
+plt.xlabel('Epoch')
+plt.ylabel('Accuracy')
+plt.ylim([0, 1])
+plt.legend(loc='lower right')
+--------------------
+Cell 22 (markdown):
+
+--------------------
+Cell 23 (markdown):
+# Plotting loss
+--------------------
+Cell 24 (code):
+plt.plot(history.history['loss'], label='loss')
+plt.plot(history.history['val_loss'], label = 'val_loss')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.ylim([0, 1])
+plt.legend(loc='lower right')
+--------------------
+Cell 25 (markdown):
+# Next step: Actually create a test set!
+# This model will be sufficient for this task, so no need for a bigger model.
+--------------------
